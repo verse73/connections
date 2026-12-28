@@ -1,0 +1,18 @@
+rules_version = '2';
+// Each person can read and change only their own saves, and a save can hold only verse numbers and a date.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/saves/{id} {
+      function mine() { return request.auth != null && request.auth.uid == uid; }
+      function verse(n) { return n is int && n >= 0 && n < 40000; }
+      allow read, delete: if mine();
+      allow create, update: if mine()
+        && id.matches('^(v[0-9]{1,5}|c[0-9]{1,5}-[0-9]{1,5})$')
+        && request.resource.data.keys().hasOnly(['s', 't', 'd'])
+        && request.resource.data.keys().hasAll(['s', 'd'])
+        && verse(request.resource.data.s)
+        && (!('t' in request.resource.data) || verse(request.resource.data.t))
+        && request.resource.data.d is int;
+    }
+  }
+}
